@@ -19,7 +19,7 @@ straight_thresh: 0.05
 motion_iter_rate: 50
 
 # move
-enable_move: false
+enable_move: true
 verbose_move: true
 Kp_lin: 1.0
 Ki_lin: 0.0
