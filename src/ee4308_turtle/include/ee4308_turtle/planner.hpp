@@ -24,7 +24,7 @@ class Planner
             Open(double f, Index idx);
         };
         Index start, goal;
-        Grid & grid; // REFERENCE <-- you cannot put the Planner class into containers (vectors , arrays etc.) 
+        Grid & grid; // REFERENCE <-- you cannot put the Planner class into containers (vectors, arrays etc.) 
         
         Planner(Grid & grid);
         std::vector<Index> get(Index idx_start, Index idx_goal);

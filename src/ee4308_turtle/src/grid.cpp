@@ -149,7 +149,7 @@ void Grid::update(Position pos_rbt, double ang_rbt, const std::vector<float> &ra
                 Index idx = ray[m];
                 change_log_odds(false, idx);
             }
-            // (2) for the cell on teh edge, set as occupied
+            // (2) for the cell on the edge, set as occupied
             change_log_odds(true, ray.back()); //path.back() is path[path.size()-1]
         }
     }
