@@ -135,6 +135,8 @@ int main(int argc, char **argv)
         // Subscribers
         ros::Subscriber sub_wheels = nh.subscribe("joint_states", 1, &cbWheels);
         ros::Subscriber sub_imu = nh.subscribe("imu", 1, &cbImu);
+        //test
+        ros::Subscriber sub_odom = nh.subscribe("odom", 1, &cbOdom);
 
         // initialise rate
         ros::Rate rate(motion_iter_rate); // higher rate for better estimation
@@ -159,6 +161,16 @@ int main(int argc, char **argv)
         double prev_time = ros::Time::now().toSec();
         double dt = 0;
         ////////////////// DECLARE VARIABLES HERE //////////////////
+        double wheel_l_prev = wheel_l, wheel_r_prev = wheel_r;
+        double delta_theta_l, delta_theta_r;
+        double pos_x = pos_rbt.x, pos_y = pos_rbt.y;
+        double init_x = pos_rbt.x, init_y = pos_rbt.y;
+        double v_t_odom, w_t_odom;
+        double v_t_imu;
+        double turn_radius;
+        double v_t=0, w_t=0;
+        double ang_rbt_prev = 0;
+        double total_rotation=0, GT_ang_prev=0;
 
         // loop
         while (ros::ok() && nh.param("run", true))
@@ -172,7 +184,37 @@ int main(int argc, char **argv)
             prev_time += dt;
 
             ////////////////// MOTION FILTER HERE //////////////////
+            //odometry motion model
+            delta_theta_l = wheel_l - wheel_l_prev;
+            delta_theta_r = wheel_r - wheel_r_prev;
+            //update previous readings with current readings
+            wheel_l_prev = wheel_l;
+            wheel_r_prev = wheel_r;
+            v_t_odom = wheel_radius*(delta_theta_l+delta_theta_r)/(2*dt);
+            w_t_odom = wheel_radius*(delta_theta_r-delta_theta_l)/(axle_track*dt);
 
+            //IMU measurements
+            v_t_imu = v_t + imu_lin_acc*dt;
+
+            //weighted average of velocities
+            v_t = weight_odom_v*v_t_odom + weight_imu_v*v_t_imu;
+            w_t = weight_odom_w*w_t_odom + weight_imu_w*imu_ang_vel;
+
+            //finding displacements
+            ang_rbt_prev = ang_rbt;
+            ang_rbt += w_t*dt;
+            ang_rbt = limit_angle(ang_rbt);
+            turn_radius = v_t/w_t;
+            
+            pos_x += (abs(w_t)>straight_thresh)?
+                            (turn_radius*(-sin(ang_rbt_prev)+sin(ang_rbt))):
+                            (v_t*dt*cos(ang_rbt_prev));
+            pos_y += (abs(w_t)>straight_thresh)?
+                            (turn_radius*(cos(ang_rbt_prev)-cos(ang_rbt))):
+                            (v_t*dt*sin(ang_rbt_prev));
+
+            pos_rbt.x = pos_x;
+            pos_rbt.y = pos_y;
             // publish the pose
             // inject position and calculate quaternion for pose message, and publish
             pose_rbt.pose.position.x = pos_rbt.x;
@@ -181,6 +223,37 @@ int main(int argc, char **argv)
             pose_rbt.pose.orientation.z = sin(ang_rbt / 2);
             pub_pose.publish(pose_rbt);
 
+            // Ground Truth
+            // get ang_rbt from quaternion
+            auto &q = msg_odom.pose.pose.orientation;
+            double siny_cosp = 2 * (q.w * q.z + q.x * q.y);
+            double cosy_cosp = 1 - 2 * (q.y * q.y + q.z * q.z);
+
+            if (verbose)
+                ROS_INFO("Ground Truth: Pos(%7.3f, %7.3f)  Ang(%6.3f)  FVel(%6.3f)  AVel(%6.3f)",
+                            msg_odom.pose.pose.position.x, msg_odom.pose.pose.position.y, atan2(siny_cosp, cosy_cosp),
+                            msg_odom.twist.twist.linear.x, msg_odom.twist.twist.angular.z);
+
+            double error_x = msg_odom.pose.pose.position.x - pos_rbt.x;
+            double error_y = msg_odom.pose.pose.position.y - pos_rbt.y;
+            double vel_error = sqrt(error_x*error_x + error_y*error_y);
+            // real distance travelled
+            double real_dist = sqrt(pow(msg_odom.pose.pose.position.x-init_x, 2) 
+                                + pow(msg_odom.pose.pose.position.y - init_y, 2));
+            if (verbose) {
+                ROS_INFO("Displacement Error value: %7.3f", vel_error);
+                ROS_INFO("Actual Dist travelled: %7.3f", real_dist);
+            }
+
+            double ang_error = atan2(siny_cosp, cosy_cosp) - limit_angle(ang_rbt);
+            if (verbose)
+                ROS_INFO("Estimated angle: %7.3f, Actual angle: %7.3f, Error: %7.3f", limit_angle(ang_rbt), 
+                            atan2(siny_cosp, cosy_cosp), ang_error);
+            total_rotation += abs(limit_angle(atan2(siny_cosp, cosy_cosp) - GT_ang_prev));
+            GT_ang_prev = atan2(siny_cosp, cosy_cosp);
+            if (verbose)
+                ROS_INFO("Total angle rotated: %7.3f", total_rotation);
+            
             if (verbose)
             {
                 ROS_INFO("TMOTION: Pos(%7.3f, %7.3f)  Ang(%6.3f)",
