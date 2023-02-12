@@ -28,8 +28,8 @@ class Dijkstra
         Grid & grid; // REFERENCE <-- you cannot put the Planner class into containers (vectors, arrays etc.) 
         
         Dijkstra(Grid & grid);
-        std::vector<Index> get(Index idx_start);
-        std::vector<Position> get(Position pos_start);
+        Index get(Index idx_badgoal);
+        Position get(Position pos_badgoal);
 
     private:
         std::vector<Node> nodes; // keeps a record of the cheapest cost of every cell in the grid, as well as their parents

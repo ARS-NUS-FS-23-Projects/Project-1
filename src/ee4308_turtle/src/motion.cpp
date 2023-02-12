@@ -41,18 +41,18 @@ int main(int argc, char **argv)
     // Parse ROS parameters
     bool use_internal_odom;
     if (!nh.param("use_internal_odom", use_internal_odom, true))
-        ROS_WARN(" TMOVE : Param use_internal_odom not found, set to true");
+        ROS_WARN(" TMOVE: Param use_internal_odom not found, set to true");
     bool tune_filter;
     if (!nh.param("tune_filter", tune_filter, false))
-        ROS_WARN(" TMOVE : Param tune_filter not found, set to false");
+        ROS_WARN(" TMOVE: Param tune_filter not found, set to false");
     bool verbose;
     if (!nh.param("verbose_motion", verbose, false))
-        ROS_WARN(" TMOVE : Param verbose_motion not found, set to false");
+        ROS_WARN(" TMOVE: Param verbose_motion not found, set to false");
     double initial_x, initial_y;
     if (!nh.param("initial_x", initial_x, 0.0))
-        ROS_WARN(" TMOVE : Param initial_x not found, set to 0.0");
+        ROS_WARN(" TMOVE: Param initial_x not found, set to 0.0");
     if (!nh.param("initial_y", initial_y, 0.0))
-        ROS_WARN(" TMOVE : Param initial_y not found, set to 0.0");
+        ROS_WARN(" TMOVE: Param initial_y not found, set to 0.0");
         
     // Publisher
     ros::Publisher pub_pose = nh.advertise<geometry_msgs::PoseStamped>("pose", 1, true);
@@ -115,29 +115,29 @@ int main(int argc, char **argv)
         // Parse additional ROS parameters
         Position pos_rbt(initial_x, initial_y);
         if (!nh.param("initial_x", pos_rbt.x, 0.0))
-            ROS_WARN(" TMOVE : Param initial_x not found, set to 0.0");
+            ROS_WARN(" TMOVE: Param initial_x not found, set to 0.0");
         if (!nh.param("initial_y", pos_rbt.y, 0.0))
-            ROS_WARN(" TMOVE : Param initial_y not found, set to 0.0");
+            ROS_WARN(" TMOVE: Param initial_y not found, set to 0.0");
         double wheel_radius;
         if (!nh.param("wheel_radius", wheel_radius, 0.033))
-            ROS_WARN(" TMOVE : Param wheel_radius not found, set to 0.033");
+            ROS_WARN(" TMOVE: Param wheel_radius not found, set to 0.033");
         double axle_track;
         if (!nh.param("axle_track", axle_track, 0.16))
-            ROS_WARN(" TMOVE : Param axle_track not found, set to 0.16");
+            ROS_WARN(" TMOVE: Param axle_track not found, set to 0.16");
         double weight_odom_v;
         if (!nh.param("weight_odom_v", weight_odom_v, 0.5))
-            ROS_WARN(" TMOVE : Param weight_odom_v not found, set to 0.5");
+            ROS_WARN(" TMOVE: Param weight_odom_v not found, set to 0.5");
         double weight_odom_w;
         if (!nh.param("weight_odom_w", weight_odom_w, 0.5))
-            ROS_WARN(" TMOVE : Param weight_odom_w not found, set to 0.5");
+            ROS_WARN(" TMOVE: Param weight_odom_w not found, set to 0.5");
         double weight_imu_v = 1 - weight_odom_v;
         double weight_imu_w = 1 - weight_odom_w;
         double straight_thresh;
         if (!nh.param("straight_thresh", straight_thresh, 0.05))
-            ROS_WARN(" TMOVE : Param straight_thresh not found, set to 0.05");
+            ROS_WARN(" TMOVE: Param straight_thresh not found, set to 0.05");
         double motion_iter_rate;
         if (!nh.param("motion_iter_rate", motion_iter_rate, 50.0))
-            ROS_WARN(" TMOVE : Param motion_iter_rate not found, set to 50");
+            ROS_WARN(" TMOVE: Param motion_iter_rate not found, set to 50");
 
         // Subscribers
         ros::Subscriber sub_wheels = nh.subscribe("joint_states", 1, &cbWheels);

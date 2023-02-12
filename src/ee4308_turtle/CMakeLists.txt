@@ -33,12 +33,12 @@ add_executable(
   turtle_main 
     src/main.cpp
     src/planner.cpp
+    src/dijkstra.cpp
     src/grid.cpp
     src/common.cpp
     src/los.cpp
     src/trajectory.cpp)
 target_link_libraries(turtle_main ${catkin_LIBRARIES})
-
 
 add_executable(
   turtle_move

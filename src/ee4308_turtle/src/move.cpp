@@ -40,43 +40,43 @@ int main(int argc, char **argv)
     // Get ROS Parameters
     bool enable_move;
     if (!nh.param("enable_move", enable_move, true))
-        ROS_WARN(" TMOVE : Param enable_move not found, set to true");
+        ROS_WARN(" TMOVE: Param enable_move not found, set to true");
     bool verbose;
     if (!nh.param("verbose_move", verbose, false))
-        ROS_WARN(" TMOVE : Param verbose_move not found, set to false");
+        ROS_WARN(" TMOVE: Param verbose_move not found, set to false");
     double Kp_lin;
     if (!nh.param("Kp_lin", Kp_lin, 1.0))
-        ROS_WARN(" TMOVE : Param Kp_lin not found, set to 1.0");
+        ROS_WARN(" TMOVE: Param Kp_lin not found, set to 1.0");
     double Ki_lin;
     if (!nh.param("Ki_lin", Ki_lin, 0.0))
-        ROS_WARN(" TMOVE : Param Ki_lin not found, set to 0");
+        ROS_WARN(" TMOVE: Param Ki_lin not found, set to 0");
     double Kd_lin;
     if (!nh.param("Kd_lin", Kd_lin, 0.0))
-        ROS_WARN(" TMOVE : Param Kd_lin not found, set to 0");
+        ROS_WARN(" TMOVE: Param Kd_lin not found, set to 0");
     double max_lin_vel;
     if (!nh.param("max_lin_vel", max_lin_vel, 0.22))
-        ROS_WARN(" TMOVE : Param max_lin_vel not found, set to 0.22");
+        ROS_WARN(" TMOVE: Param max_lin_vel not found, set to 0.22");
     double max_lin_acc;
     if (!nh.param("max_lin_acc", max_lin_acc, 1.0))
-        ROS_WARN(" TMOVE : Param max_lin_acc not found, set to 1");
+        ROS_WARN(" TMOVE: Param max_lin_acc not found, set to 1");
     double Kp_ang;
     if (!nh.param("Kp_ang", Kp_ang, 1.0))
-        ROS_WARN(" TMOVE : Param Kp_ang not found, set to 1.0");
+        ROS_WARN(" TMOVE: Param Kp_ang not found, set to 1.0");
     double Ki_ang;
     if (!nh.param("Ki_ang", Ki_ang, 0.0))
-        ROS_WARN(" TMOVE : Param Ki_ang not found, set to 0");
+        ROS_WARN(" TMOVE: Param Ki_ang not found, set to 0");
     double Kd_ang;
     if (!nh.param("Kd_ang", Kd_ang, 0.0))
-        ROS_WARN(" TMOVE : Param Kd_ang not found, set to 0");
+        ROS_WARN(" TMOVE: Param Kd_ang not found, set to 0");
     double max_ang_vel;
     if (!nh.param("max_ang_vel", max_ang_vel, 2.84))
-        ROS_WARN(" TMOVE : Param max_ang_vel not found, set to 2.84");
+        ROS_WARN(" TMOVE: Param max_ang_vel not found, set to 2.84");
     double max_ang_acc;
     if (!nh.param("max_ang_acc", max_ang_acc, 4.0))
-        ROS_WARN(" TMOVE : Param max_ang_acc not found, set to 4");
+        ROS_WARN(" TMOVE: Param max_ang_acc not found, set to 4");
     double move_iter_rate;
     if (!nh.param("move_iter_rate", move_iter_rate, 25.0))
-        ROS_WARN(" TMOVE : Param move_iter_rate not found, set to 25");
+        ROS_WARN(" TMOVE: Param move_iter_rate not found, set to 25");
 
     // Subscribers
     ros::Subscriber sub_target = nh.subscribe("target", 1, &cbTarget);
@@ -92,7 +92,7 @@ int main(int argc, char **argv)
     ros::Rate rate(move_iter_rate); // same as publishing rate of pose topic
 
     // wait for other nodes to load
-    ROS_INFO(" TMOVE : Waiting for topics");
+    ROS_INFO(" TMOVE: Waiting for topics");
     while (ros::ok() && nh.param("run", true) && ang_rbt == 10) // not dependent on main.cpp, but on motion.cpp;
     {
         rate.sleep();
@@ -132,7 +132,7 @@ int main(int argc, char **argv)
 
     ////////////////////////////////////////////////////////////
 
-    ROS_INFO(" TMOVE : ===== BEGIN =====");
+    ROS_INFO(" TMOVE: ===== BEGIN =====");
 
     // main loop
     if (enable_move)
@@ -205,7 +205,7 @@ int main(int argc, char **argv)
             // verbose
             if (verbose)
             {
-                ROS_INFO(" TMOVE :  FV(%6.3f) AV(%6.3f)", cmd_lin_vel, cmd_ang_vel);
+                ROS_INFO(" TMOVE:  FV(%6.3f) AV(%6.3f)", cmd_lin_vel, cmd_ang_vel);
             }
 
             // wait for rate
@@ -218,6 +218,6 @@ int main(int argc, char **argv)
     msg_cmd.angular.z = 0;
     pub_cmd.publish(msg_cmd);
 
-    ROS_INFO(" TMOVE : ===== END =====");
+    ROS_INFO(" TMOVE: ===== END =====");
     return 0;
 }

@@ -37,6 +37,12 @@ bool Grid::get_cell(Position pos)
     return get_cell(pos2idx(pos));
 }
 
+bool Grid::cell_inflated(Index idx)
+{
+    int k = get_key(idx);
+    return grid_inflation[k] > 0;
+}
+
 void Grid::generate_mask_inflation(double inflation_radius)
 {
     mask_inflation.clear();

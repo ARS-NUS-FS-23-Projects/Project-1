@@ -1,14 +1,17 @@
 #include "dijkstra.hpp"
 
-Dijkstra::Node::Node() 
-    : g(0), visited(false), idx(-1, -1), parent(-1, -1) 
+Dijkstra::Node::Node()
+    : g(0), visited(false), idx(-1, -1), parent(-1, -1)
     {}
-Dijkstra::Open::Open() 
-    : g(0), idx(-1, -1) 
+
+Dijkstra::Open::Open()
+    : g(0), idx(-1, -1)
     {}
-Dijkstra::Open::Open(double g, Index idx) 
-    : g(g), idx(idx) 
+    
+Dijkstra::Open::Open(double g, Index idx)
+    : g(g), idx(idx)
     {}
+
 Dijkstra::Dijkstra(Grid & grid) // assumes the size of the grid is always the same
     : start(-1, -1), grid(grid), nodes(grid.size.i * grid.size.j), open_list()
     {
@@ -24,7 +27,6 @@ Dijkstra::Dijkstra(Grid & grid) // assumes the size of the grid is always the sa
             }
         }
     }
-    
 
 void Dijkstra::add_to_open(Node * node)
 {   // sort node into the open list
@@ -32,21 +34,19 @@ void Dijkstra::add_to_open(Node * node)
     {
         Open & open_node = open_list[n];
         if (open_node.g > node->g + 1e-5)
-        {   // the current node in open is guaranteed to be more expensive than the node to be inserted ==> insert at current location            
+        {   // the current node in open is guaranteed to be more expensive than the node to be inserted => insert at current location            
             open_list.emplace(open_list.begin() + n, node->g, node->idx);
 
-            // emplace is equivalent to the below but more efficient:
-            // Open new_open_node = Open(node_f, node->idx);
-            // open_list.insert(open_list.begin() + n, new_open_node);
             return;
         }
     }
-    // at this point, either open_list is empty or node_f is more expensive that all open nodes in the open list
+    // at this point, either open_list is empty or node->g is more expensive than all open nodes in the open list
     open_list.emplace_back(node->g, node->idx);
 }
+
 Dijkstra::Node * Dijkstra::poll_from_open()
 {   
-    Index & idx = open_list.front().idx; //ref is faster than copy
+    Index & idx = open_list.front().idx; // ref is faster than copy
     int k = grid.get_key(idx);
     Node * node = &(nodes[k]);
 
@@ -54,19 +54,17 @@ Dijkstra::Node * Dijkstra::poll_from_open()
 
     return node;
 }
-std::vector<Position> Dijkstra::get(Position pos_start)
+
+Position Dijkstra::get(Position pos_badgoal)
 {
-    std::vector<Index> path_idx = get(grid.pos2idx(pos_start));
-    std::vector<Position> path;
-    for (Index & idx : path_idx)
-    {
-        path.push_back(grid.idx2pos(idx));
-    }
-    return path;
+    Index goal_idx = get(grid.pos2idx(pos_badgoal));
+
+    return grid.idx2pos(goal_idx);
 }
-std::vector<Index> Dijkstra::get(Index idx_start)
+
+Index Dijkstra::get(Index idx_badgoal)
 {
-    std::vector<Index> path_idx; // clear previous path
+    Position bad_goal = grid.idx2pos(idx_badgoal);
 
     // initialise data for all nodes
     for (Node & node : nodes)
@@ -76,8 +74,8 @@ std::vector<Index> Dijkstra::get(Index idx_start)
     }
 
     // set start node g cost as zero
-    int k = grid.get_key(idx_start);
-    ROS_INFO("idx_start %d %d", idx_start.i, idx_start.j);
+    int k = grid.get_key(idx_badgoal);
+    ROS_INFO("DIJKSTRA: starting search for free cell near goal (%f, %f)", bad_goal.x, bad_goal.y);
     Node * node = &(nodes[k]);
     node->g = 0;
 
@@ -92,28 +90,19 @@ std::vector<Index> Dijkstra::get(Index idx_start)
 
         // (2) check if node was visited, and mark it as visited
         if (node->visited)
-        {   // if node was already visited ==> cheapest route already found, no point expanding this anymore
+        {   // if node was already visited => cheapest route already found, no point expanding this anymore
             continue; // go back to start of while loop, after checking if open list is empty
         }
         node->visited = true; // mark as visited, so the cheapest route to this node is found
 
-
-        // (3) return path if node is the goal
-        if (node->idx.i == idx_goal.i && node->idx.j == idx_goal.j)
+        // (3) return if node is free
+        if (grid.get_cell(node->idx))
         {   // reached the goal, return the path
-            ROS_INFO("reach goal");
 
-            path_idx.push_back(node->idx);
+            Position new_goal = grid.idx2pos(node->idx);
+            ROS_INFO("DIJKSTRA: found free cell (%f, %f) near goal (%f, %f)", new_goal.x, new_goal.y, bad_goal.x, bad_goal.y);
 
-            while (node->idx.i != idx_start.i || node->idx.j != idx_start.j)
-            {   // while node is not start, keep finding the parent nodes and add to open list
-                k = grid.get_key(node->parent);
-                node = &(nodes[k]); // node is now the parent
-
-                path_idx.push_back(node->idx);
-            }
-
-            break;
+            return node->idx;
         }
 
         // (4) check neighbors and add them if cheaper
@@ -128,18 +117,20 @@ std::vector<Index> Dijkstra::get(Index idx_start)
                 node->idx.j + idx_nb_relative.j
             );
 
-            // check if in map and accessible
-            if (!grid.get_cell(idx_nb))
-            {   // if not, move to next nb
-                continue;
+            int factor = 1;
+            
+            // penalize obstacles
+            if (!grid.cell_inflated(idx_nb))
+            {
+                factor = 5;
             }
 
             // get the cost if accessing from node as parent
             double g_nb = node->g;
             if (is_cardinal) 
-                g_nb += 1;
+                g_nb += factor*1;
             else
-                g_nb += M_SQRT2;
+                g_nb += factor*M_SQRT2;
             // the above if else can be condensed using ternary statements: g_nb += is_cardinal ? 1 : M_SQRT2;
 
             // compare the cost to any previous costs. If cheaper, mark the node as the parent
@@ -151,7 +142,7 @@ std::vector<Index> Dijkstra::get(Index idx_start)
                 nb_node.parent = node->idx;
 
                 // add to open
-                add_to_open(&nb_node); // & a reference means getting the pointer (address) to the reference's object.
+                add_to_open(&nb_node); // & a reference means getting the pointer (address) to the reference's object
             }
 
             // toggle is_cardinal
@@ -161,9 +152,5 @@ std::vector<Index> Dijkstra::get(Index idx_start)
 
     // clear open list
     open_list.clear();
-    return path_idx; // is empty if open list is empty
+    return Index(); // is empty if open list is empty
 }
-
-
-
-
