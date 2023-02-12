@@ -193,7 +193,7 @@ int main(int argc, char **argv)
             {
                 if (verbose)
                     ROS_INFO(" TMAIN : Last goal reached");
-                break;
+                continue;
             }
             // there are goals remaining
             pos_goal = goals[g];
