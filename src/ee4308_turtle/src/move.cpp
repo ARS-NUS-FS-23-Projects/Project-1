@@ -7,6 +7,7 @@
 #include <geometry_msgs/Twist.h>
 #include <std_msgs/Empty.h>
 #include "common.hpp"
+#include <fstream>
 
 bool target_changed = false;
 Position target;
@@ -35,6 +36,11 @@ int main(int argc, char **argv)
 {
     ros::init(argc, argv, "turtle_move");
     ros::NodeHandle nh;
+
+    // for recording data
+    std::ofstream data_file;
+    // data_file.open("/home/pbreuer/ROS1/ee4308/a820b/src/ee4308_turtle/data/lin_tuning.txt", std::ios_base::app);
+    data_file.open("/home/pbreuer/ROS1/ee4308/a820b/src/ee4308_turtle/data/ang_tuning.txt", std::ios_base::app);
 
     // Get ROS Parameters
     bool enable_move;
@@ -92,10 +98,10 @@ int main(int argc, char **argv)
 
     // wait for other nodes to load
     ROS_INFO(" TMOVE : Waiting for topics");
-    while (ros::ok() && nh.param("run", true) && ang_rbt == 10) // not dependent on main.cpp, but on motion.cpp
+    while (ros::ok() && nh.param("run", true) && ang_rbt == 10) // not dependent on main.cpp, but on motion.cpp;
     {
         rate.sleep();
-        ros::spinOnce(); //update the topics
+        ros::spinOnce(); // update the topics
     }
 
     // Setup variables
@@ -104,6 +110,35 @@ int main(int argc, char **argv)
     double prev_time = ros::Time::now().toSec();
 
     ////////////////// DECLARE VARIABLES HERE //////////////////
+
+    double pos_err = dist_euc(pos_rbt.x, pos_rbt.y, target.x, target.y);
+    double ang_err = 0;
+
+    double pos_err_last = 0;
+    double ang_err_last = 0;
+
+    double cmd_lin_vel_last = 0;
+    double lin_acc = 0;
+    double cmd_ang_vel_last = 0;
+    double ang_acc = 0;
+
+    double cmd_lin_vel_factor = 1.0;
+
+    double hyst_offset = M_PI / 12;
+    bool reverse = false;
+
+    double pos_iterm = 0;
+    double ang_iterm = 0;
+
+    double rise_time_start = 0;
+    double rise_time_end = 0;
+    bool rise_timer_start = false;
+    bool rise_timer_end = false;
+
+    double max_pos = 2*M_PI;
+    double overshoot = 0;
+
+    ////////////////////////////////////////////////////////////
 
     ROS_INFO(" TMOVE : ===== BEGIN =====");
 
@@ -121,6 +156,87 @@ int main(int argc, char **argv)
             prev_time += dt;
 
             ////////////////// MOTION CONTROLLER HERE //////////////////
+
+            /* cmd_lin_vel_last = cmd_lin_vel;
+            pos_err_last = pos_err;
+            pos_err = dist_euc(pos_rbt.x, pos_rbt.y, target.x, target.y);
+            pos_iterm += Ki_lin * pos_err * dt;
+            cmd_lin_vel = Kp_lin * pos_err + pos_iterm + Kd_lin * (pos_err - pos_err_last) / dt; */
+
+            cmd_lin_vel = 0;
+
+            cmd_ang_vel_last = cmd_ang_vel;
+            ang_err_last = ang_err;
+            ang_err = atan2(target.y - pos_rbt.y, target.x - pos_rbt.x) - ang_rbt;
+            ang_err = limit_angle(ang_err);
+
+            /* cmd_lin_vel_factor = cos(ang_err);
+
+            if (ang_err < -M_PI / 2)
+            {
+                // move in reverse
+                ang_err += M_PI;
+                // reverse = true;
+            }
+
+            else if (ang_err > M_PI / 2)
+            {
+                // move in reverse
+                ang_err -= M_PI;
+                // reverse = true;
+            }
+
+            else
+            {
+                // move forward
+                // reverse = false;
+                cmd_lin_vel_factor = pow(cos(ang_err), 2);
+            }
+
+            cmd_lin_vel *= cmd_lin_vel_factor;
+
+            lin_acc = sat((cmd_lin_vel - cmd_lin_vel_last) / dt, max_lin_acc);
+            cmd_lin_vel = sat(cmd_lin_vel_last + lin_acc * dt, max_lin_vel); */
+
+            ang_iterm += Ki_ang * ang_err * dt;
+            cmd_ang_vel = Kp_ang * ang_err + ang_iterm + Kd_ang * (ang_err - ang_err_last) / dt;
+
+            /* ang_acc = sat((cmd_ang_vel - cmd_ang_vel_last) / dt, max_ang_acc);
+            cmd_ang_vel = sat(cmd_ang_vel_last + ang_acc * dt, max_ang_vel);  */
+
+            /* cmd_ang_vel = 0;
+
+            if (pos_rbt.x > target.x) {
+                cmd_lin_vel *= -1.0;
+            }
+
+            if (pos_rbt.x >= max_pos) {
+                max_pos = pos_rbt.x;
+            }
+
+            if (pos_rbt.x >= 0.02 && !rise_timer_start) {
+                rise_time_start = ros::Time::now().toSec();
+                rise_timer_start = true;
+            }
+            else if (pos_rbt.x >= 0.18 && !rise_timer_end) {
+                rise_time_end = ros::Time::now().toSec();
+                rise_timer_end = true;
+            } */
+
+            if (ang_rbt < 0 && abs(ang_rbt) <= abs(max_pos)) {
+                max_pos = ang_rbt;
+            }
+
+            if (ang_rbt >= M_PI*0.1 && !rise_timer_start) {
+                rise_time_start = ros::Time::now().toSec();
+                rise_timer_start = true;
+            }
+            else if (ang_rbt >= M_PI*0.9 && !rise_timer_end) {
+                rise_time_end = ros::Time::now().toSec();
+                rise_timer_end = true;
+            }
+
+            ////////////////////////////////////////////////////////////
 
             // publish speeds
             msg_cmd.linear.x = cmd_lin_vel;
@@ -142,6 +258,21 @@ int main(int argc, char **argv)
     msg_cmd.linear.x = 0;
     msg_cmd.angular.z = 0;
     pub_cmd.publish(msg_cmd);
+
+    // undershoot (negative overshoot)
+    if (max_pos == 2*M_PI) {
+        max_pos = ang_rbt;
+        overshoot = max_pos-M_PI;
+    }
+    // overshoot
+    else {
+        overshoot = max_pos+M_PI;
+    }
+
+    // write to file
+    // data_file << Kp_lin << "\t" << Kd_lin << "\t" << rise_time_end-rise_time_start << "\t" << max_pos-target.x << std::endl;
+    data_file << Kp_ang << "\t" << Kd_ang << "\t" << rise_time_end-rise_time_start << "\t" << overshoot << std::endl;
+    data_file.close();
 
     ROS_INFO(" TMOVE : ===== END =====");
     return 0;
