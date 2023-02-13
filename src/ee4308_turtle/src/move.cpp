@@ -112,7 +112,7 @@ int main(int argc, char **argv)
     ////////////////// DECLARE VARIABLES HERE //////////////////
 
     double pos_err = dist_euc(pos_rbt.x, pos_rbt.y, target.x, target.y);
-    double ang_err = atan2(target.y - pos_rbt.y, target.x - pos_rbt.x) - ang_rbt;
+    double ang_err = limit_angle(atan2(target.y - pos_rbt.y, target.x - pos_rbt.x) - ang_rbt);
 
     double pos_err_last = pos_err;
     double ang_err_last = ang_err;
