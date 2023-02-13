@@ -143,7 +143,7 @@ int main(int argc, char **argv)
             if (verbose) { // code for experimentation
                 // measure start and end of rise time
                 //if (take_rise_time_start && dist_euc(pos_rbt.x, pos_rbt.y, init_rbt_x, init_rbt_y)>=0.02) {
-                if (take_rise_time_start && abs(ang_rbt - init_ang_rbt)>= M_PI*0.2) {
+                if (take_rise_time_start && abs(ang_rbt - init_ang_rbt)>= M_PI*0.1) {
                     take_rise_time_start = false;
                     rise_time_start = ros::Time::now().toSec();
                     ROS_INFO("RS: %6.8f", rise_time_start);
