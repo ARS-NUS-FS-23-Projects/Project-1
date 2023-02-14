@@ -182,5 +182,10 @@ std::vector<Index> Planner::get(Index idx_start, Index idx_goal)
     return path_idx; // is empty if open list is empty
 }
 bool Planner::lineOfSight(Index parent, Index nb_node) {
-    return false;
+    std::vector<Index> line = grid.los.get(parent, nb_node);
+    for (Index cell: line) {
+        // if grid is occupied means not in line of sight
+        if (!grid.get_cell(cell)) return false;
+    }
+    return true;
 }
