@@ -77,7 +77,9 @@ double limit_angle(double angle)
 }
 
 double sat(double x, double x_max) {
-    if (x>x_max) return x_max;
-    else if (x<-x_max) return -x_max;
-    else return x;
+    if (x > x_max) {
+        return x_max;
+    } else if (x < -x_max) {
+        return -x_max;
+    } else return x;
 }

@@ -37,7 +37,7 @@ int main(int argc, char **argv)
     ros::init(argc, argv, "turtle_move");
     ros::NodeHandle nh;
     std::ofstream data_file;
-    data_file.open("/home/ubuntu2004/a162r/data.txt");
+    data_file.open("/home/ubuntu2004/EE4308_Project/data.txt");
     if (data_file.fail()) ROS_INFO("File Open Failed");
     else ROS_INFO("File Open Success");
     // Get ROS Parameters
@@ -177,7 +177,7 @@ int main(int argc, char **argv)
 
             // PID for linear velocity
             lin_error = dist_euc(pos_rbt.x, pos_rbt.y, target.x, target.y);
-            lin_error_sum += lin_error;
+            lin_error_sum += lin_error*dt;
             lin_error_derr = (lin_error-lin_error_prev) / dt;
             lin_control_signal = Kp_lin*lin_error + Ki_lin*lin_error_sum + Kd_lin*lin_error_derr;
             lin_error_prev = lin_error;
@@ -191,7 +191,7 @@ int main(int argc, char **argv)
                 ang_error = (ang_error<0)?(ang_error+M_PI):(ang_error-M_PI);
                 reverse_motion = true;
             }
-            ang_error_sum += ang_error;
+            ang_error_sum += ang_error*dt;
             ang_error_derr = (ang_error - ang_error_prev) / dt;
             ang_control_signal = Kp_ang*ang_error + Ki_ang*ang_error_sum + Kd_ang*ang_error_derr;
             ang_error_prev = ang_error;
@@ -204,8 +204,9 @@ int main(int argc, char **argv)
             // Accelerations
             double ang_accel = (ang_control_signal - ang_control_signal_prev) / dt;
             double lin_accel = (lin_control_signal - lin_control_signal_prev) / dt;
-            ang_control_signal_prev = ang_control_signal;
-            lin_control_signal_prev = lin_control_signal;
+
+            //ROS_INFO("before ang_accel: %6.3f", ang_accel);
+            //ROS_INFO("before lin_accel: %6.3f", lin_accel);
             
             // Adding Constraints
             ang_accel = sat(ang_accel, max_ang_acc);
@@ -213,8 +214,11 @@ int main(int argc, char **argv)
             cmd_ang_vel = sat(cmd_ang_vel+ang_accel*dt, max_ang_vel);
             cmd_lin_vel = sat(cmd_lin_vel+lin_accel*dt, max_lin_vel);
             
-            //ROS_INFO("ang_accel: %6.3f", ang_accel);
-            //ROS_INFO("lin_accel: %6.3f", lin_accel);
+            //ROS_INFO("after ang_accel: %6.3f", ang_accel);
+            //ROS_INFO("after lin_accel: %6.3f", lin_accel);
+            
+            ang_control_signal_prev = cmd_ang_vel;
+            lin_control_signal_prev = cmd_lin_vel;
 
             // publish speeds
             msg_cmd.linear.x = cmd_lin_vel;

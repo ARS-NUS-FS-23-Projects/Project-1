@@ -37,5 +37,6 @@ class Planner
 
         void add_to_open(Node * node);
         Node * poll_from_open();
+        bool lineOfSight(Index parent, Index nb_node);
 };
 #endif

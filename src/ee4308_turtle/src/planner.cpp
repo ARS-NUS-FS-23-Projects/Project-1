@@ -148,13 +148,28 @@ std::vector<Index> Planner::get(Index idx_start, Index idx_goal)
             // compare the cost to any previous costs. If cheaper, mark the node as the parent
             int nb_k = grid.get_key(idx_nb);
             Node & nb_node = nodes[nb_k]; // use reference so changing nb_node changes nodes[k]
-            if (nb_node.g > g_nb + 1e-5)
-            {   // previous cost was more expensive, rewrite with current
-                nb_node.g = g_nb;
-                nb_node.parent = node->idx;
+            
+            // if neighbour is in LOS of node's parent 
+            if (lineOfSight(node->parent, nb_node.idx)) {
+                int parent_k = grid.get_key(node->parent);
+                Node * parent_node = &(nodes[parent_k]);
+                g_nb = parent_node->g + dist_euc(parent_node->idx, nb_node.idx);
+                if (nb_node.g > g_nb + 1e-5) {
+                    // previous cost was more expensive, rewrite with current
+                    nb_node.g = g_nb;
+                    nb_node.parent = node->parent;
+                    // add to open
+                    add_to_open(&nb_node); // & a reference means getting the pointer (address) to the reference's object.
+                }
+            } else {
+                if (nb_node.g > g_nb + 1e-5)
+                {   // previous cost was more expensive, rewrite with current
+                    nb_node.g = g_nb;
+                    nb_node.parent = node->idx;
 
-                // add to open
-                add_to_open(&nb_node); // & a reference means getting the pointer (address) to the reference's object.
+                    // add to open
+                    add_to_open(&nb_node); // & a reference means getting the pointer (address) to the reference's object.
+                }
             }
 
             // toggle is_cardinal
@@ -166,4 +181,6 @@ std::vector<Index> Planner::get(Index idx_start, Index idx_goal)
     open_list.clear();
     return path_idx; // is empty if open list is empty
 }
-
+bool Planner::lineOfSight(Index parent, Index nb_node) {
+    return false;
+}
