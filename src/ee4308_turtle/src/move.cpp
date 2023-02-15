@@ -225,8 +225,8 @@ int main(int argc, char **argv)
             msg_cmd.angular.z = cmd_ang_vel;
             pub_cmd.publish(msg_cmd);
 
-            ROS_INFO("Angular error %6.3f", ang_error);
-            ROS_INFO("Linear error: %6.3f", lin_error);
+            ROS_INFO_THROTTLE(2, "Angular error %6.3f", ang_error);
+            ROS_INFO_THROTTLE(2, "Linear error: %6.3f", lin_error);
             //ROS_INFO("cmd_lin_vel: %6.3f", cmd_lin_vel);
             //ROS_INFO("cmd_ang_vel: %6.3f", cmd_ang_vel);
 

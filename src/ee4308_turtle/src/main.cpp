@@ -110,6 +110,9 @@ int main(int argc, char **argv)
     double main_iter_rate;
     if (!nh.param("main_iter_rate", main_iter_rate, 25.0))
         ROS_WARN(" TMAIN: Param main_iter_rate not found, set to 25");
+    bool enable_dijkstra;
+    if (!nh.param("enable_dijkstra", enable_dijkstra, false))
+        ROS_WARN(" TMAIN: Param enable_dijkstra not found, set to false");
     // print out the parameters
     ROS_INFO(" TMAIN: Goals[%s], Grid[%.2f,%.2f to %.2f,%.2f]  CloseEnuf:%f  TgtDt:%f  AvgSpd:%f  CellSize:%f  InfMskRad:%f  LOThrsh:%d  LOCap:%d",
              goal_str.c_str(), pos_min.x, pos_min.y, pos_max.x, pos_max.y, close_enough, target_dt, average_speed, cell_size, inflation_radius, log_odds_thresh, log_odds_cap);
@@ -308,10 +311,14 @@ int main(int argc, char **argv)
             { // robot lies on inaccessible cell, or if goal lies on inaccessible cell
                 if (!grid.get_cell(pos_rbt))
                     ROS_WARN(" TMAIN: Robot lies on inaccessible area");
-                    pos_goal = dijkstra.get(pos_goal);
+                    if (enable_dijkstra) {
+                        pos_goal = dijkstra.get(pos_goal);
+                    }
                 if (!grid.get_cell(pos_goal))
                     ROS_WARN(" TMAIN: Goal lies on inaccessible area");
-                    pos_goal = dijkstra.get(pos_goal);
+                    if (enable_dijkstra) {
+                        pos_goal = dijkstra.get(pos_goal);
+                    }
             }
         }
 
