@@ -6,3 +6,6 @@
 /devel
 /src/CMakeLists.txt
 /data.txt
+
+# shell scripts
+*.sh
