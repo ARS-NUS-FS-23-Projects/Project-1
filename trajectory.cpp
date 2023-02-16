@@ -70,17 +70,17 @@ std::vector<Position> generate_trajectory(Position pos_begin, Position pos_end, 
     
     a0=pos_begin.x;  //boundaries condition when t = 0
     b0=pos_begin.y;
-    a1=v_x;
-    b1=v_y;
+    a1=vel_x;
+    b1=vel_y;
     a2= 0.5 * acc_x;
     b2= 0.5 * acc_y;
-    a3= (-10/pow(duration,3) * pos_begin.x) - (6/pow(duration,2) * v_x) - (3/2/duration * acc_x) + (10/pow(duration,3) * pos_end.x) - (4/pow(duration,2) * v_x) + (1/2/duration * acc_x);
-    b3= (-10/pow(duration,3) * pos_begin.y) - (6/pow(duration,2) * v_y) - (3/2/duration * acc_y) + (10/pow(duration,3) * pos_end.y) - (4/pow(duration,2) * v_y) + (1/2/duration * acc_y);
-    a4= (15/pow(duration,4) * pos_begin.x) + (8/pow(duration,3) * v_x) + (3/2/pow(duration,2) * acc_x) + (-15/pow(duration,4) * pos_end.x) + (7/pow(duration,3) * v_x) + (-1/pow(duration,2) * acc_x);
-    b4= (15/pow(duration,4) * pos_begin.y) + (8/pow(duration,3) * v_y) + (3/2/pow(duration,2) * acc_y) + (-15/pow(duration,4) * pos_end.y) + (7/pow(duration,3) * v_y) + (-1/pow(duration,2) * acc_y);
-    a5= (-6/pow(duration,5) * pos_begin.x) + (-3/pow(duration,4) * v_x) + (-1/2/pow(duration,3) * acc_x) + (6/pow(duration,5) * pos_end.x) + (-3/pow(duration,4) * v_x) + (1/2/pow(duration,3) * acc_x);
-    b5= (-6/pow(duration,5) * pos_begin.y) + (-3/pow(duration,4) * v_y) + (-1/2/pow(duration,3) * acc_y) + (6/pow(duration,5) * pos_end.y) + (-3/pow(duration,4) * v_y) + (1/2/pow(duration,3) * acc_y);
-    
+    a3= (-10/pow(duration,3) * pos_begin.x) - (6/pow(duration,2) * vel_x) - (3/2/duration * acc_x) + (10/pow(duration,3) * pos_end.x) - (4/pow(duration,2) * vel_x) + (1/2/duration * acc_x);
+    b3= (-10/pow(duration,3) * pos_begin.y) - (6/pow(duration,2) * vel_y) - (3/2/duration * acc_y) + (10/pow(duration,3) * pos_end.y) - (4/pow(duration,2) * vel_y) + (1/2/duration * acc_y);
+    a4= (15/pow(duration,4) * pos_begin.x) + (8/pow(duration,3) * vel_x) + (3/2/pow(duration,2) * acc_x) + (-15/pow(duration,4) * pos_end.x) + (7/pow(duration,3) * vel_x) + (-1/pow(duration,2) * acc_x);
+    b4= (15/pow(duration,4) * pos_begin.y) + (8/pow(duration,3) * vel_y) + (3/2/pow(duration,2) * acc_y) + (-15/pow(duration,4) * pos_end.y) + (7/pow(duration,3) * vel_y) + (-1/pow(duration,2) * acc_y);
+    a5= (-6/pow(duration,5) * pos_begin.x) + (-3/pow(duration,4) * vel_x) + (-1/2/pow(duration,3) * acc_x) + (6/pow(duration,5) * pos_end.x) + (-3/pow(duration,4) * vel_x) + (1/2/pow(duration,3) * acc_x);
+    b5= (-6/pow(duration,5) * pos_begin.y) + (-3/pow(duration,4) * vel_y) + (-1/2/pow(duration,3) * acc_y) + (6/pow(duration,5) * pos_end.y) + (-3/pow(duration,4) * vel_y) + (1/2/pow(duration,3) * acc_y);
+    std::vector<Position> trajectory = {pos_begin};
     for (double time = target_dt; time < duration; time += target_dt)
     {
         trajectory.emplace_back(
