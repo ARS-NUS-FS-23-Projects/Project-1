@@ -1,6 +1,7 @@
 #include <ros/ros.h>
 #include "grid.hpp"
 #include "planner.hpp"
+#include "dijkstra.hpp"
 #include "trajectory.hpp"
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,17 +38,17 @@ int main(int argc, char **argv)
     ros::init(argc, argv, "turtle_main");
     ros::NodeHandle nh;
 
-    // Make sure motion and move can run (fail safe)
+    // make sure motion and move can run (fail safe)
     nh.setParam("run", true); // turns off other nodes
 
-    // Get ROS parameters
+    // get ROS parameters
     bool verbose;
     if (!nh.param("verbose_main", verbose, true))
-        ROS_WARN(" TMAIN : Param verbose_main not found, set to true");
+        ROS_WARN(" TMAIN: Param verbose_main not found, set to true");
     if (!nh.param("initial_x", pos_rbt.x, 0.))
-        ROS_WARN(" TMAIN : Param initial_x not found, set to 0");
+        ROS_WARN(" TMAIN: Param initial_x not found, set to 0");
     if (!nh.param("initial_y", pos_rbt.y, 0.))
-        ROS_WARN(" TMAIN : Param initial_x not found, set to 0");
+        ROS_WARN(" TMAIN: Param initial_x not found, set to 0");
     std::vector<Position> goals;
     std::string goal_str;
     if (nh.param("goals", goal_str, std::to_string(pos_rbt.x) + "," + std::to_string(pos_rbt.y)))
@@ -68,49 +69,52 @@ int main(int argc, char **argv)
         }
         catch (...)
         {
-            ROS_ERROR(" TMAIN : Invalid Goals: %s", goal_str.c_str());
+            ROS_ERROR(" TMAIN: Invalid Goals: %s", goal_str.c_str());
             ros::shutdown();
             return 1;
         }
     }
     else
-        ROS_WARN(" TMAIN : Param goal not found, set to %s", goal_str.c_str());
+        ROS_WARN(" TMAIN: Param goal not found, set to %s", goal_str.c_str());
     Position pos_min;
     if (!nh.param("min_x", pos_min.x, -10.))
-        ROS_WARN(" TMAIN : Param min_x not found, set to -10");
+        ROS_WARN(" TMAIN: Param min_x not found, set to -10");
     if (!nh.param("min_y", pos_min.y, -10.))
-        ROS_WARN(" TMAIN : Param min_y not found, set to -10");
+        ROS_WARN(" TMAIN: Param min_y not found, set to -10");
     Position pos_max;
     if (!nh.param("max_x", pos_max.x, 10.))
-        ROS_WARN(" TMAIN : Param max_x not found, set to 10");
+        ROS_WARN(" TMAIN: Param max_x not found, set to 10");
     if (!nh.param("max_y", pos_max.y, 10.))
-        ROS_WARN(" TMAIN : Param max_y not found, set to 10");
+        ROS_WARN(" TMAIN: Param max_y not found, set to 10");
     double close_enough;
     if (!nh.param("close_enough", close_enough, 0.1))
-        ROS_WARN(" TMAIN : Param close_enough not found, set to 0.1");
+        ROS_WARN(" TMAIN: Param close_enough not found, set to 0.1");
     double target_dt;
     if (!nh.param("target_dt", target_dt, 0.04))
-        ROS_WARN(" TMAIN : Param target_dt not found, set to 0.04");
+        ROS_WARN(" TMAIN: Param target_dt not found, set to 0.04");
     double average_speed;
     if (!nh.param("average_speed", average_speed, 0.2))
-        ROS_WARN(" TMAIN : Param average_speed not found, set to 0.2");
+        ROS_WARN(" TMAIN: Param average_speed not found, set to 0.2");
     double cell_size;
     if (!nh.param("cell_size", cell_size, 0.2))
-        ROS_WARN(" TMAIN : Param cell_size not found, set to 0.05");
+        ROS_WARN(" TMAIN: Param cell_size not found, set to 0.05");
     double inflation_radius;
     if (!nh.param("inflation_radius", inflation_radius, 0.2))
-        ROS_WARN(" TMAIN : Param inflation_radius not found, set to 0.3");
+        ROS_WARN(" TMAIN: Param inflation_radius not found, set to 0.3");
     int log_odds_thresh;
     if (!nh.param("log_odds_thresh", log_odds_thresh, 10))
-        ROS_WARN(" TMAIN : Param log_odds_thresh not found, set to 10");
+        ROS_WARN(" TMAIN: Param log_odds_thresh not found, set to 10");
     int log_odds_cap;
     if (!nh.param("log_odds_cap", log_odds_cap, 20))
-        ROS_WARN(" TMAIN : Param log_odds_cap not found, set to 20");
+        ROS_WARN(" TMAIN: Param log_odds_cap not found, set to 20");
     double main_iter_rate;
     if (!nh.param("main_iter_rate", main_iter_rate, 25.0))
-        ROS_WARN(" TMAIN : Param main_iter_rate not found, set to 25");
+        ROS_WARN(" TMAIN: Param main_iter_rate not found, set to 25");
+    bool enable_dijkstra;
+    if (!nh.param("enable_dijkstra", enable_dijkstra, false))
+        ROS_WARN(" TMAIN: Param enable_dijkstra not found, set to false");
     // print out the parameters
-    ROS_INFO(" TMAIN : Goals[%s], Grid[%.2f,%.2f to %.2f,%.2f]  CloseEnuf:%f  TgtDt:%f  AvgSpd:%f  CellSize:%f  InfMskRad:%f  LOThrsh:%d  LOCap:%d",
+    ROS_INFO(" TMAIN: Goals[%s], Grid[%.2f,%.2f to %.2f,%.2f]  CloseEnuf:%f  TgtDt:%f  AvgSpd:%f  CellSize:%f  InfMskRad:%f  LOThrsh:%d  LOCap:%d",
              goal_str.c_str(), pos_min.x, pos_min.y, pos_max.x, pos_max.y, close_enough, target_dt, average_speed, cell_size, inflation_radius, log_odds_thresh, log_odds_cap);
 
     // subscribers
@@ -124,7 +128,7 @@ int main(int argc, char **argv)
     ros::Publisher pub_grid_lo = nh.advertise<nav_msgs::OccupancyGrid>("grid/log_odds", 1, true);
     ros::Publisher pub_grid_inf = nh.advertise<nav_msgs::OccupancyGrid>("grid/inflation", 1, true);
 
-    // Prepare published messages
+    // prepare published messages
     nav_msgs::OccupancyGrid msg_grid_lo, msg_grid_inf; // preparation below
     geometry_msgs::PointStamped msg_target;
     msg_target.header.frame_id = "world"; // for rviz
@@ -133,7 +137,7 @@ int main(int argc, char **argv)
     nav_msgs::Path msg_traj;
     msg_traj.header.frame_id = "world"; // for rviz
 
-    // Setup the occupancy grid class
+    // setup the occupancy grid class
     Grid grid(pos_min, pos_max, cell_size, inflation_radius, log_odds_thresh, log_odds_cap);
 
     // adjust msg_grid for rviz
@@ -149,8 +153,11 @@ int main(int argc, char **argv)
     msg_grid_lo.info.origin.orientation.y = 1 / M_SQRT2;
     msg_grid_inf = msg_grid_lo; // copy over
 
-    // Setup the planner class
+    // setup the planner class
     Planner planner(grid);
+
+    // setup the dijkstra class
+    Dijkstra dijkstra(grid);
 
     // setup loop rates
     ros::Rate rate(main_iter_rate);
@@ -164,14 +171,14 @@ int main(int argc, char **argv)
     Position pos_target;
 
     // wait for other nodes to load
-    ROS_INFO(" TMAIN : Waiting for topics");
+    ROS_INFO(" TMAIN: Waiting for topics");
     while (ros::ok() && (ranges.empty() || ang_rbt == 10))
     {
         rate.sleep();
         ros::spinOnce(); // update the topics
     }
 
-    ROS_INFO(" TMAIN : ===== BEGIN =====");
+    ROS_INFO(" TMAIN: ===== BEGIN =====");
 
     while (ros::ok())
     {
@@ -192,7 +199,7 @@ int main(int argc, char **argv)
             if (++g >= goals.size())
             {
                 if (verbose)
-                    ROS_INFO(" TMAIN : Last goal reached");
+                    ROS_INFO(" TMAIN: Last goal reached");
                 break;
             }
             // there are goals remaining
@@ -212,7 +219,7 @@ int main(int argc, char **argv)
             pos_target = trajectory[t];
 
             if (verbose)
-                ROS_INFO(" TMAIN : Get next target (%f,%f)", pos_target.x, pos_target.y);
+                ROS_INFO(" TMAIN: Get next target (%f,%f)", pos_target.x, pos_target.y);
 
             // publish to target topic
             msg_target.point.x = pos_target.x;
@@ -225,14 +232,14 @@ int main(int argc, char **argv)
             if (grid.get_cell(pos_rbt) && grid.get_cell(pos_goal))
             {
                 if (verbose)
-                    ROS_INFO(" TMAIN : Request Path from [%.2f, %.2f] to Goal %d at [%.2f,%.2f]",
+                    ROS_INFO(" TMAIN: Request Path from [%.2f, %.2f] to Goal %d at [%.2f,%.2f]",
                              pos_rbt.x, pos_rbt.y, g, pos_goal.x, pos_goal.y);
                 // if the robot and goal are both on accessible cells of the grid
                 path = planner.get(pos_rbt, pos_goal); // original path
                 if (path.empty())
                 { // path cannot be found
                     if (verbose)
-                        ROS_WARN(" TMAIN : No path found between robot and goal");
+                        ROS_WARN(" TMAIN: No path found between robot and goal");
                     // retry
                 }
                 else
@@ -242,11 +249,11 @@ int main(int argc, char **argv)
                     // path.size() == 1 means start == goal. There is currently no code to handle this case, which may lead to problems downstream (trajectory generation and post process). Try and handle it.
 
                     if (verbose)
-                        ROS_INFO(" TMAIN : Begin Post Process");
+                        ROS_INFO(" TMAIN: Begin Post Process");
                     post_process_path = post_process(path, grid);
 
                     if (verbose)
-                        ROS_INFO(" TMAIN : Begin trajectory generation over all turning points");
+                        ROS_INFO(" TMAIN: Begin trajectory generation over all turning points");
                     // generate trajectory over all turning points
                     // doing the following manner results in the front of trajectory being the goal, and the back being close to the rbt position
                     trajectory.clear();
@@ -263,7 +270,7 @@ int main(int argc, char **argv)
                     }
 
                     if (verbose)
-                        ROS_INFO(" TMAIN : Trajectory generation complete");
+                        ROS_INFO(" TMAIN: Trajectory generation complete");
 
                     // publish post processed path to path topic
                     msg_path.poses.clear();
@@ -303,9 +310,15 @@ int main(int argc, char **argv)
             else
             { // robot lies on inaccessible cell, or if goal lies on inaccessible cell
                 if (!grid.get_cell(pos_rbt))
-                    ROS_WARN(" TMAIN : Robot lies on inaccessible area. No path can be found");
+                    ROS_WARN(" TMAIN: Robot lies on inaccessible area");
+                    if (enable_dijkstra) {
+                        pos_goal = dijkstra.get(pos_goal);
+                    }
                 if (!grid.get_cell(pos_goal))
-                    ROS_WARN(" TMAIN : Goal lies on inaccessible area. No path can be found");
+                    ROS_WARN(" TMAIN: Goal lies on inaccessible area");
+                    if (enable_dijkstra) {
+                        pos_goal = dijkstra.get(pos_goal);
+                    }
             }
         }
 
@@ -314,6 +327,6 @@ int main(int argc, char **argv)
     }
 
     nh.setParam("run", false); // turns off other nodes
-    ROS_INFO(" TMAIN : ===== END =====");
+    ROS_INFO(" TMAIN: ===== END =====");
     return 0;
 }

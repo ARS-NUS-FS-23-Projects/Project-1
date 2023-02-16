@@ -37,6 +37,12 @@ bool Grid::get_cell(Position pos)
     return get_cell(pos2idx(pos));
 }
 
+bool Grid::cell_inflated(Index idx)
+{
+    int k = get_key(idx);
+    return grid_inflation[k] > 0;
+}
+
 void Grid::generate_mask_inflation(double inflation_radius)
 {
     mask_inflation.clear();
@@ -149,7 +155,7 @@ void Grid::update(Position pos_rbt, double ang_rbt, const std::vector<float> &ra
                 Index idx = ray[m];
                 change_log_odds(false, idx);
             }
-            // (2) for the cell on teh edge, set as occupied
+            // (2) for the cell on the edge, set as occupied
             change_log_odds(true, ray.back()); //path.back() is path[path.size()-1]
         }
     }
