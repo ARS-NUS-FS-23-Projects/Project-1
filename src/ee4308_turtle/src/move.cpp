@@ -225,8 +225,8 @@ int main(int argc, char **argv)
             msg_cmd.angular.z = cmd_ang_vel;
             pub_cmd.publish(msg_cmd);
 
-            ROS_INFO("Angular error %6.3f", ang_error);
-            ROS_INFO("Linear error: %6.3f", lin_error);
+            //ROS_INFO("Angular error %6.3f", ang_error);
+            //ROS_INFO("Linear error: %6.3f", lin_error);
             //ROS_INFO("cmd_lin_vel: %6.3f", cmd_lin_vel);
             //ROS_INFO("cmd_ang_vel: %6.3f", cmd_ang_vel);
 
@@ -237,7 +237,7 @@ int main(int argc, char **argv)
             }
             // write data to file
             data_file << ros::Time::now().toSec() << "\t" << lin_error << "\t" 
-                    << ang_error << std::endl;
+                    << ((ang_rbt>0)?(ang_rbt-2*M_PI):(ang_rbt)) << std::endl;
 
             // wait for rate
             rate.sleep();

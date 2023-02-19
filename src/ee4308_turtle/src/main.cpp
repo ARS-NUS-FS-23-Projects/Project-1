@@ -109,6 +109,10 @@ int main(int argc, char **argv)
     double main_iter_rate;
     if (!nh.param("main_iter_rate", main_iter_rate, 25.0))
         ROS_WARN(" TMAIN : Param main_iter_rate not found, set to 25");
+    int spline_type;
+    if (!nh.param("spline_type", spline_type, 0))
+        ROS_WARN(" TMAIN : Param spline_type not found, set to 0 (none)");
+
     // print out the parameters
     ROS_INFO(" TMAIN : Goals[%s], Grid[%.2f,%.2f to %.2f,%.2f]  CloseEnuf:%f  TgtDt:%f  AvgSpd:%f  CellSize:%f  InfMskRad:%f  LOThrsh:%d  LOCap:%d",
              goal_str.c_str(), pos_min.x, pos_min.y, pos_max.x, pos_max.y, close_enough, target_dt, average_speed, cell_size, inflation_radius, log_odds_thresh, log_odds_cap);
@@ -254,8 +258,14 @@ int main(int argc, char **argv)
                     {
                         Position &turn_pt_next = post_process_path[m - 1];
                         Position &turn_pt_cur = post_process_path[m];
+                        std::vector<Position> traj;
+                        if (spline_type == 0)
+                            traj = generate_trajectory_no_spline(turn_pt_next, turn_pt_cur, average_speed, target_dt, grid);
+                        else  if (spline_type == 3)
+                            traj = generate_trajectory_cubic(turn_pt_next, turn_pt_cur, average_speed, target_dt, grid);
+                        else
+                            traj = generate_trajectory_quintic(turn_pt_next, turn_pt_cur, average_speed, target_dt, grid);
 
-                        std::vector<Position> traj = generate_trajectory(turn_pt_next, turn_pt_cur, average_speed, target_dt, grid);
                         for (Position &pos_tgt : traj)
                         {
                             trajectory.push_back(pos_tgt);
@@ -268,10 +278,11 @@ int main(int argc, char **argv)
                     // publish post processed path to path topic
                     msg_path.poses.clear();
                     for (Position &pos : post_process_path)
-                    {
+                    {   
                         msg_path.poses.push_back(geometry_msgs::PoseStamped()); // insert a posestamped initialised to all 0
                         msg_path.poses.back().pose.position.x = pos.x;
                         msg_path.poses.back().pose.position.y = pos.y;
+
                     }
                     pub_path.publish(msg_path);
 
