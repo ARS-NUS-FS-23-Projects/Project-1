@@ -8,6 +8,8 @@ inflation_radius: 0.22
 log_odds_thresh: 10 # this should be smaller than log_odds_cap
 log_odds_cap: 20
 main_iter_rate: 25 
+# dijkstra
+enable_dijkstra: true
 
 # motion
 verbose_motion: false
@@ -15,14 +17,14 @@ use_internal_odom: true
 axle_track: 0.16
 wheel_radius: 0.033
 weight_odom_v: 0.6125
-weight_odom_w: 0.04
+weight_odom_w: 0.01
 straight_thresh: 0.05
 motion_iter_rate: 50
 
 # move
 enable_move: true
 verbose_move: false
-Kp_lin: 1.0
+Kp_lin: 2.0
 Ki_lin: 0.0
 Kd_lin: 0.5
 max_lin_vel: 0.22 # max is 0.22
@@ -33,3 +35,5 @@ Kd_ang: 0.5
 max_ang_vel: 2.84 # max is 2.84
 max_ang_acc: 4
 move_iter_rate: 25
+
+

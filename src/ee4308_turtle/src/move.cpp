@@ -37,7 +37,7 @@ int main(int argc, char **argv)
     ros::init(argc, argv, "turtle_move");
     ros::NodeHandle nh;
     std::ofstream data_file;
-    data_file.open("/home/ubuntu2004/EE4308_Project/data.txt");
+    data_file.open("/home/khin/team16/data.txt");
     if (data_file.fail()) ROS_INFO("File Open Failed");
     else ROS_INFO("File Open Success");
     // Get ROS Parameters
@@ -124,6 +124,7 @@ int main(int argc, char **argv)
     // boolean variables to take measurements only once in the loop
     bool take_rise_time_start = true, take_rise_time_end = true, passed_neg_x_axis = false;
     double init_ang_rbt = ang_rbt, max_ang_rbt = ang_rbt;
+    
 
     ROS_INFO(" TMOVE : ===== BEGIN =====");
 
@@ -225,8 +226,8 @@ int main(int argc, char **argv)
             msg_cmd.angular.z = cmd_ang_vel;
             pub_cmd.publish(msg_cmd);
 
-            ROS_INFO("Angular error %6.3f", ang_error);
-            ROS_INFO("Linear error: %6.3f", lin_error);
+            //ROS_INFO("Angular error %6.3f", ang_error);
+            //ROS_INFO("Linear error: %6.3f", lin_error);
             //ROS_INFO("cmd_lin_vel: %6.3f", cmd_lin_vel);
             //ROS_INFO("cmd_ang_vel: %6.3f", cmd_ang_vel);
 
@@ -236,7 +237,7 @@ int main(int argc, char **argv)
                 ROS_INFO(" TMOVE :  FV(%6.3f) AV(%6.3f)", cmd_lin_vel, cmd_ang_vel);
             }
             // write data to file
-            data_file << ros::Time::now().toSec() << "\t" << lin_error << "\t" 
+            data_file << ros::Time::now().toSec() << "\t" << dist_euc(pos_rbt.x, pos_rbt.y, init_rbt_x, init_rbt_y) << "\t" 
                     << ang_error << std::endl;
 
             // wait for rate
