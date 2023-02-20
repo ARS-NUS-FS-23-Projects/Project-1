@@ -9,6 +9,7 @@ log_odds_thresh: 10 # this should be smaller than log_odds_cap
 log_odds_cap: 20
 main_iter_rate: 25 
 spline_type: 0 # 0 for no spline, 3 for cubic spline, 5 for quintic spline
+planner_type: 2 # 0 for A*, 1 for A* with post processing, 2 for Theta*, 3 for Lazy Theta*
 
 # motion
 verbose_motion: false

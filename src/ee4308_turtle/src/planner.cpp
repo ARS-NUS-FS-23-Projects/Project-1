@@ -55,9 +55,9 @@ Planner::Node * Planner::poll_from_open()
 
     return node;
 }
-std::vector<Position> Planner::get(Position pos_start, Position pos_goal)
+std::vector<Position> Planner::get(Position pos_start, Position pos_goal, int planner_type)
 {
-    std::vector<Index> path_idx = get(grid.pos2idx(pos_start), grid.pos2idx(pos_goal));
+    std::vector<Index> path_idx = get(grid.pos2idx(pos_start), grid.pos2idx(pos_goal), planner_type);
     std::vector<Position> path;
     for (Index & idx : path_idx)
     {
@@ -65,7 +65,20 @@ std::vector<Position> Planner::get(Position pos_start, Position pos_goal)
     }
     return path;
 }
-std::vector<Index> Planner::get(Index idx_start, Index idx_goal)
+std::vector<Index> Planner::get(Index idx_start, Index idx_goal, int planner_type)
+{
+    std::vector<Index> path_idx; // clear previous path
+
+    if (planner_type <= 1) // A* or A* with post processing
+        path_idx = AStarSearch(idx_start, idx_goal);
+    else if (planner_type == 2) // Theta*
+        path_idx = ThetaStarSearch(idx_start, idx_goal);
+    else // Lazy Theta*
+        path_idx = LazyThetaStarSearch(idx_start, idx_goal);    
+    return path_idx; // is empty if open list is empty
+}
+
+std::vector<Index> Planner::AStarSearch(Index idx_start, Index idx_goal)
 {
     std::vector<Index> path_idx; // clear previous path
 
@@ -83,6 +96,111 @@ std::vector<Index> Planner::get(Index idx_start, Index idx_goal)
     ROS_INFO("idx_goal %d %d", idx_goal.i, idx_goal.j);
     Node * node = &(nodes[k]);
     node->g = 0;
+
+    // add start node to openlist
+    add_to_open(node);
+
+    // main loop
+    while (!open_list.empty())
+    {
+        // (1) poll node from open
+        node = poll_from_open();
+
+        // (2) check if node was visited, and mark it as visited
+        if (node->visited)
+        {   // if node was already visited ==> cheapest route already found, no point expanding this anymore
+            continue; // go back to start of while loop, after checking if open list is empty
+        }
+        node->visited = true; // mark as visited, so the cheapest route to this node is found
+
+
+        // (3) return path if node is the goal
+        if (node->idx.i == idx_goal.i && node->idx.j == idx_goal.j)
+        {   // reached the goal, return the path
+            ROS_INFO("reach goal");
+
+            path_idx.push_back(node->idx);
+
+            while (node->idx.i != idx_start.i || node->idx.j != idx_start.j)
+            {   // while node is not start, keep finding the parent nodes and add to open list
+                k = grid.get_key(node->parent);
+                node = &(nodes[k]); // node is now the parent
+
+                path_idx.push_back(node->idx);
+            }
+
+            break;
+        }
+
+        // (4) check neighbors and add them if cheaper
+        bool is_cardinal = true;
+        for (int dir = 0; dir < 8; ++dir)
+        {   // for each neighbor in the 8 directions
+
+            // get their index
+            Index & idx_nb_relative = NB_LUT[dir];
+            Index idx_nb(
+                node->idx.i + idx_nb_relative.i,
+                node->idx.j + idx_nb_relative.j
+            );
+
+            // check if in map and accessible
+            if (!grid.get_cell(idx_nb))
+            {   // if not, move to next nb
+                continue;
+            }
+
+            // get the cost if accessing from node as parent
+            double g_nb = node->g;
+            if (is_cardinal) 
+                g_nb += 1;
+            else
+                g_nb += M_SQRT2;
+            // the above if else can be condensed using ternary statements: g_nb += is_cardinal ? 1 : M_SQRT2;
+
+            // compare the cost to any previous costs. If cheaper, mark the node as the parent
+            int nb_k = grid.get_key(idx_nb);
+            Node & nb_node = nodes[nb_k]; // use reference so changing nb_node changes nodes[k]
+            
+            if (nb_node.g > g_nb + 1e-5)
+            {   // previous cost was more expensive, rewrite with current
+                nb_node.g = g_nb;
+                nb_node.parent = node->idx;
+
+                // add to open
+                add_to_open(&nb_node); // & a reference means getting the pointer (address) to the reference's object.
+            }
+            
+            // toggle is_cardinal
+            is_cardinal = !is_cardinal;
+        }
+    } 
+    // clear open list
+    open_list.clear();
+    
+    return path_idx; // is empty if open list is empty
+}
+
+std::vector<Index> Planner::ThetaStarSearch(Index idx_start, Index idx_goal)
+{
+    std::vector<Index> path_idx; // clear previous path
+
+    // initialise data for all nodes
+    for (Node & node : nodes)
+    {
+        node.h = dist_oct(node.idx, idx_goal);
+        node.g = 1e5; // a reasonably large number. You can use infinity in clims as well, but clims is not included
+        node.visited = false;
+    }
+
+    // set start node g cost as zero
+    int k = grid.get_key(idx_start);
+    ROS_INFO("idx_start %d %d", idx_start.i, idx_start.j);
+    ROS_INFO("idx_goal %d %d", idx_goal.i, idx_goal.j);
+    Node * node = &(nodes[k]);
+    node->g = 0;
+    // assign parent of start node to be itself
+    node->parent = node->idx;
 
     // add start node to openlist
     add_to_open(node);
@@ -175,12 +293,156 @@ std::vector<Index> Planner::get(Index idx_start, Index idx_goal)
             // toggle is_cardinal
             is_cardinal = !is_cardinal;
         }
-    }
-
+    } 
     // clear open list
     open_list.clear();
+    
     return path_idx; // is empty if open list is empty
 }
+
+std::vector<Index> Planner::LazyThetaStarSearch(Index idx_start, Index idx_goal)
+{
+    std::vector<Index> path_idx; // clear previous path
+
+    // initialise data for all nodes
+    for (Node & node : nodes)
+    {
+        node.h = dist_oct(node.idx, idx_goal);
+        node.g = 1e5; // a reasonably large number. You can use infinity in clims as well, but clims is not included
+        node.visited = false;
+    }
+
+    // set start node g cost as zero
+    int k = grid.get_key(idx_start);
+    ROS_INFO("idx_start %d %d", idx_start.i, idx_start.j);
+    ROS_INFO("idx_goal %d %d", idx_goal.i, idx_goal.j);
+    Node * node = &(nodes[k]);
+    node->g = 0;
+    // assign parent of start node to be itself
+    node->parent = node->idx;
+
+    // add start node to openlist
+    add_to_open(node);
+
+    // main loop
+    while (!open_list.empty())
+    {
+        // (1) poll node from open
+        node = poll_from_open();
+
+        // (2) check if node was visited, and mark it as visited
+        if (node->visited)
+        {   // if node was already visited ==> cheapest route already found, no point expanding this anymore
+            continue; // go back to start of while loop, after checking if open list is empty
+        }
+        node->visited = true; // mark as visited, so the cheapest route to this node is found
+
+        // set vertex
+        if (!lineOfSight(node->parent, node->idx)) {
+            node->g = 1e5; // a reasonably large number. You can use infinity in clims as well, but clims is not included
+            // look for parents in closed list
+            bool is_cardinal = true;
+            for (int dir = 0; dir < 8; ++dir)
+            {   // for each neighbor in the 8 directions
+
+                // get their index
+                Index & idx_nb_relative = NB_LUT[dir];
+                Index idx_nb(
+                    node->idx.i + idx_nb_relative.i,
+                    node->idx.j + idx_nb_relative.j
+                );
+
+                // check if in map and accessible
+                if (!grid.get_cell(idx_nb))
+                {   // if not, move to next nb
+                    continue;
+                }
+                int nb_k = grid.get_key(idx_nb);
+                Node & nb_node = nodes[nb_k]; // use reference so changing nb_node changes nodes[k]
+                // if parent is not in closed list, move on to next parent candidate
+                if (!nb_node.visited) continue;
+
+                // get the cost if accessing from node as child
+                double g_nb = nb_node.g;
+                if (is_cardinal) 
+                    g_nb += 1;
+                else
+                    g_nb += M_SQRT2;
+                // the above if else can be condensed using ternary statements: g_nb += is_cardinal ? 1 : M_SQRT2;
+
+                // compare the cost to any previous costs. If cheaper, mark the node as the parent
+                if (node->g > g_nb + 1e-5)
+                {   // previous cost was more expensive, rewrite with current
+                    node->g = g_nb;
+                    node->parent = nb_node.idx;
+                }
+                
+                // toggle is_cardinal
+                is_cardinal = !is_cardinal;
+            }
+        }
+        // (3) return path if node is the goal
+        if (node->idx.i == idx_goal.i && node->idx.j == idx_goal.j)
+        {   // reached the goal, return the path
+            ROS_INFO("reach goal");
+
+            path_idx.push_back(node->idx);
+
+            while (node->idx.i != idx_start.i || node->idx.j != idx_start.j)
+            {   // while node is not start, keep finding the parent nodes and add to open list
+                k = grid.get_key(node->parent);
+                node = &(nodes[k]); // node is now the parent
+
+                path_idx.push_back(node->idx);
+            }
+
+            break;
+        }
+
+        // (4) check neighbors and add them if cheaper
+        bool is_cardinal = true;
+        for (int dir = 0; dir < 8; ++dir)
+        {   // for each neighbor in the 8 directions
+
+            // get their index
+            Index & idx_nb_relative = NB_LUT[dir];
+            Index idx_nb(
+                node->idx.i + idx_nb_relative.i,
+                node->idx.j + idx_nb_relative.j
+            );
+
+            // check if in map and accessible
+            if (!grid.get_cell(idx_nb))
+            {   // if not, move to next nb
+                continue;
+            }
+
+            // compare the cost to any previous costs. If cheaper, mark the node as the parent
+            int nb_k = grid.get_key(idx_nb);
+            Node & nb_node = nodes[nb_k]; // use reference so changing nb_node changes nodes[k]
+            
+            // Assume neighbour is in LOS of node's parent 
+            int parent_k = grid.get_key(node->parent);
+            Node * parent_node = &(nodes[parent_k]);
+            double g_nb = parent_node->g + dist_euc(parent_node->idx, nb_node.idx);
+            if (nb_node.g > g_nb + 1e-5) {
+                // previous cost was more expensive, rewrite with current
+                nb_node.g = g_nb;
+                nb_node.parent = node->parent;
+                // add to open
+                add_to_open(&nb_node); // & a reference means getting the pointer (address) to the reference's object.
+            }
+            
+            // toggle is_cardinal
+            is_cardinal = !is_cardinal;
+        }
+    } 
+    // clear open list
+    open_list.clear();
+    
+    return path_idx; // is empty if open list is empty
+}
+
 bool Planner::lineOfSight(Index parent, Index nb_node) {
     std::vector<Index> line = grid.los.get(parent, nb_node);
     for (Index cell: line) {

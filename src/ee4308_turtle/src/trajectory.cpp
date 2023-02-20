@@ -1,6 +1,6 @@
 #include "trajectory.hpp"
 
-std::vector<Position> post_process(std::vector<Position> path, Grid &grid) // returns the turning points
+std::vector<Position> post_process(std::vector<Position> path, Grid &grid, bool checkLOS) // returns the turning points
 {
     // (1) obtain turning points
     if (path.size() <= 2)
@@ -35,9 +35,27 @@ std::vector<Position> post_process(std::vector<Position> path, Grid &grid) // re
     
     // (2) make it more any-angle
     // done by students
-    
-    post_process_path = turning_points; // remove this line if (2) is done
+    if (checkLOS) {
+        post_process_path.push_back(turning_points[0]);
+        for (int i=1; i<turning_points.size()-1; i++) {
+            if (!lineOfSight(post_process_path.back(), turning_points[i], grid)) {
+                post_process_path.push_back(turning_points[i]);
+            }
+        }
+        post_process_path.push_back(turning_points.back());
+    } else {
+        post_process_path = turning_points;
+    }
     return post_process_path;
+}
+
+bool lineOfSight(Position curr, Position next, Grid &grid) {
+    std::vector<Index> line = grid.los.get(grid.pos2idx(curr), grid.pos2idx(next));
+    for (Index cell: line) {
+        // if grid is occupied means not in line of sight
+        if (!grid.get_cell(cell)) return false;
+    }
+    return true;
 }
 
 std::vector<Position> generate_trajectory_no_spline(Position pos_begin, Position pos_end, double average_speed, double target_dt, Grid & grid)
