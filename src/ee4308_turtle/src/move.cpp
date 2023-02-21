@@ -124,7 +124,8 @@ int main(int argc, char **argv)
     // boolean variables to take measurements only once in the loop
     bool take_rise_time_start = true, take_rise_time_end = true, passed_neg_x_axis = false;
     double init_ang_rbt = ang_rbt, max_ang_rbt = ang_rbt;
-    
+    // variables to compute distance travelled
+    double total_dist_travelled = 0, rbt_x_prev = pos_rbt.x, rbt_y_prev = pos_rbt.y; 
 
     ROS_INFO(" TMOVE : ===== BEGIN =====");
 
@@ -231,6 +232,10 @@ int main(int argc, char **argv)
             //ROS_INFO("cmd_lin_vel: %6.3f", cmd_lin_vel);
             //ROS_INFO("cmd_ang_vel: %6.3f", cmd_ang_vel);
 
+            total_dist_travelled += dist_euc(pos_rbt.x, pos_rbt.y, rbt_x_prev, rbt_y_prev);
+            rbt_x_prev = pos_rbt.x; rbt_y_prev = pos_rbt.y;
+            ROS_INFO_THROTTLE(2, "Total Distance Travelled: %6.3f", total_dist_travelled);
+
             // verbose
             if (verbose)
             {
@@ -238,7 +243,7 @@ int main(int argc, char **argv)
             }
             // write data to file
             data_file << ros::Time::now().toSec() << "\t" << dist_euc(pos_rbt.x, pos_rbt.y, init_rbt_x, init_rbt_y) << "\t" 
-                    << ang_error << std::endl;
+                    << ((ang_rbt>0)?(ang_rbt-2*M_PI):(ang_rbt)) << std::endl;
 
             // wait for rate
             rate.sleep();
@@ -249,6 +254,8 @@ int main(int argc, char **argv)
     msg_cmd.linear.x = 0;
     msg_cmd.angular.z = 0;
     pub_cmd.publish(msg_cmd);
+
+    ROS_INFO("Total Distance Travelled: %6.3f", total_dist_travelled);
 
     data_file.close();
     ROS_INFO(" TMOVE : ===== END =====");
