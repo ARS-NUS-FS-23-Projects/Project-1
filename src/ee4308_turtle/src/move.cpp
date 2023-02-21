@@ -199,7 +199,7 @@ int main(int argc, char **argv)
             ang_error_prev = ang_error;
             
             // Coupling Angular Error with Linear Velocity
-            // piecewise function used 0.5*(cos4x +1) for x<pi/4, 0 other wise
+            // piecewise function used 0.5*(cos4x +1) for |x|<pi/4, 0 other wise
             lin_control_signal *= (abs(ang_error)>M_PI/4?0: (0.5*(cos(4*ang_error)+1)));
             lin_control_signal *= reverse_motion?-1:1;
 

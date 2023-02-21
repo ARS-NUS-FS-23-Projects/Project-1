@@ -41,7 +41,7 @@ int main(int argc, char **argv)
 
     // make sure motion and move can run (fail safe)
     std::ofstream data_file; // to log computation time of planner
-    data_file.open("/home/khin/team16/data.txt/planner_time.txt");
+    data_file.open("/home/khin/team16/planner_time.txt");
     if (data_file.fail()) ROS_INFO("File Open Failed");
     else ROS_INFO("File Open Success");
 
