@@ -27,8 +27,11 @@ class Planner
         Grid & grid; // REFERENCE <-- you cannot put the Planner class into containers (vectors , arrays etc.) 
         
         Planner(Grid & grid);
-        std::vector<Index> get(Index idx_start, Index idx_goal);
-        std::vector<Position> get(Position pos_start, Position pos_goal);
+        std::vector<Index> get(Index idx_start, Index idx_goal, int planner_type);
+        std::vector<Position> get(Position pos_start, Position pos_goal, int planner_type);
+        std::vector<Index> AStarSearch(Index idx_start, Index idx_goal);
+        std::vector<Index> ThetaStarSearch(Index idx_start, Index idx_goal);
+        std::vector<Index> LazyThetaStarSearch(Index idx_start, Index idx_goal);
 
     private:
         std::vector<Node> nodes; // keeps a record of the cheapest cost of every cell in the grid, as well as their parents

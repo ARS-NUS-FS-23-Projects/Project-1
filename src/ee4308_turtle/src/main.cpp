@@ -12,6 +12,7 @@
 #include <nav_msgs/OccupancyGrid.h>
 #include <geometry_msgs/PoseStamped.h>
 #include <geometry_msgs/PointStamped.h>
+#include <fstream>
 
 std::vector<float> ranges;
 void cbScan(const sensor_msgs::LaserScan::ConstPtr &msg)
@@ -39,6 +40,12 @@ int main(int argc, char **argv)
     ros::NodeHandle nh;
 
     // make sure motion and move can run (fail safe)
+    std::ofstream data_file; // to log computation time of planner
+    data_file.open("/home/khin/team16/planner_time.txt");
+    if (data_file.fail()) ROS_INFO("File Open Failed");
+    else ROS_INFO("File Open Success");
+
+    // Make sure motion and move can run (fail safe)
     nh.setParam("run", true); // turns off other nodes
 
     // get ROS parameters
@@ -113,6 +120,13 @@ int main(int argc, char **argv)
     bool enable_dijkstra;
     if (!nh.param("enable_dijkstra", enable_dijkstra, false))
         ROS_WARN(" TMAIN: Param enable_dijkstra not found, set to false");
+    int spline_type;
+    if (!nh.param("spline_type", spline_type, 0))
+        ROS_WARN(" TMAIN : Param spline_type not found, set to 0 (none)");
+    int planner_type;
+    if (!nh.param("planner_type", planner_type, 0))
+        ROS_WARN(" TMAIN : Param planner_type not found, set to 0 (A*)");
+
     // print out the parameters
     ROS_INFO(" TMAIN: Goals[%s], Grid[%.2f,%.2f to %.2f,%.2f]  CloseEnuf:%f  TgtDt:%f  AvgSpd:%f  CellSize:%f  InfMskRad:%f  LOThrsh:%d  LOCap:%d",
              goal_str.c_str(), pos_min.x, pos_min.y, pos_max.x, pos_max.y, close_enough, target_dt, average_speed, cell_size, inflation_radius, log_odds_thresh, log_odds_cap);
@@ -234,8 +248,10 @@ int main(int argc, char **argv)
                 if (verbose)
                     ROS_INFO(" TMAIN: Request Path from [%.2f, %.2f] to Goal %d at [%.2f,%.2f]",
                              pos_rbt.x, pos_rbt.y, g, pos_goal.x, pos_goal.y);
+                // logging start time
+                double start_time = ros::Time::now().toSec();
                 // if the robot and goal are both on accessible cells of the grid
-                path = planner.get(pos_rbt, pos_goal); // original path
+                path = planner.get(pos_rbt, pos_goal, planner_type); // original path
                 if (path.empty())
                 { // path cannot be found
                     if (verbose)
@@ -249,8 +265,16 @@ int main(int argc, char **argv)
                     // path.size() == 1 means start == goal. There is currently no code to handle this case, which may lead to problems downstream (trajectory generation and post process). Try and handle it.
 
                     if (verbose)
-                        ROS_INFO(" TMAIN: Begin Post Process");
-                    post_process_path = post_process(path, grid);
+                        ROS_INFO(" TMAIN : Begin Post Process");
+                    if (planner_type == 0) // basic A*
+                        post_process_path = post_process(path, grid, false);
+                    else if (planner_type == 1) // A* with post processing
+                        post_process_path = post_process(path, grid, true);
+                    else // Theta* or Lazy Theta*, does not require post processing
+                        post_process_path = path;
+                    // logging end time
+                    double end_time = ros::Time::now().toSec();
+                    data_file << (end_time - start_time) << std::endl;
 
                     if (verbose)
                         ROS_INFO(" TMAIN: Begin trajectory generation over all turning points");
@@ -261,8 +285,14 @@ int main(int argc, char **argv)
                     {
                         Position &turn_pt_next = post_process_path[m - 1];
                         Position &turn_pt_cur = post_process_path[m];
+                        std::vector<Position> traj;
+                        if (spline_type == 0)
+                            traj = generate_trajectory_no_spline(turn_pt_next, turn_pt_cur, average_speed, target_dt, grid);
+                        else  if (spline_type == 3)
+                            traj = generate_trajectory_cubic(turn_pt_next, turn_pt_cur, average_speed, target_dt, grid);
+                        else
+                            traj = generate_trajectory_quintic(turn_pt_next, turn_pt_cur, average_speed, target_dt, grid);
 
-                        std::vector<Position> traj = generate_trajectory(turn_pt_next, turn_pt_cur, average_speed, target_dt, grid);
                         for (Position &pos_tgt : traj)
                         {
                             trajectory.push_back(pos_tgt);
@@ -275,10 +305,11 @@ int main(int argc, char **argv)
                     // publish post processed path to path topic
                     msg_path.poses.clear();
                     for (Position &pos : post_process_path)
-                    {
+                    {   
                         msg_path.poses.push_back(geometry_msgs::PoseStamped()); // insert a posestamped initialised to all 0
                         msg_path.poses.back().pose.position.x = pos.x;
                         msg_path.poses.back().pose.position.y = pos.y;
+
                     }
                     pub_path.publish(msg_path);
 
@@ -326,6 +357,7 @@ int main(int argc, char **argv)
         rate.sleep();
     }
 
+    data_file.close();
     nh.setParam("run", false); // turns off other nodes
     ROS_INFO(" TMAIN: ===== END =====");
     return 0;

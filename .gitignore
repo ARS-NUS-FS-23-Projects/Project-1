@@ -6,6 +6,6 @@
 /devel
 /src/CMakeLists.txt
 /data.txt
-
+/planner_time.txt
 # shell scripts
 *.sh
