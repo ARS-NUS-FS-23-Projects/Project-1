@@ -189,7 +189,7 @@ int main(int argc, char **argv)
             // lab 2.2.1 suggestion: reverse if error is large
             bool reverse_motion = false;
             if (abs(ang_error)>M_PI/2) {
-                ang_error = (ang_error<0)?(ang_error+M_PI):(ang_error-M_PI);
+                //ang_error = (ang_error<0)?(ang_error+M_PI):(ang_error-M_PI);
                 reverse_motion = true;
             }
             ang_error_sum += ang_error*dt;
@@ -238,7 +238,7 @@ int main(int argc, char **argv)
             }
             // write data to file
             data_file << ros::Time::now().toSec() << "\t" << dist_euc(pos_rbt.x, pos_rbt.y, init_rbt_x, init_rbt_y) << "\t" 
-                    << ang_error << std::endl;
+                    << ((ang_rbt>0)?(ang_rbt-2*M_PI):(ang_rbt)) << std::endl;
 
             // wait for rate
             rate.sleep();
