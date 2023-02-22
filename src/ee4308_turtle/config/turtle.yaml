@@ -10,12 +10,12 @@ log_odds_cap: 20
 main_iter_rate: 25 
 # dijkstra
 enable_dijkstra: true
-spline_type: 5 # 0 for no spline, 3 for cubic spline, 5 for quintic spline
+spline_type: 3 # 0 for no spline, 3 for cubic spline, 5 for quintic spline
 planner_type: 0 # 0 for A*, 1 for A* with post processing, 2 for Theta*, 3 for Lazy Theta*
 
 # motion
 verbose_motion: false
-use_internal_odom: true
+use_internal_odom: false
 axle_track: 0.16
 wheel_radius: 0.033
 weight_odom_v: 0.6125

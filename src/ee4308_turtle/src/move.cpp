@@ -190,7 +190,7 @@ int main(int argc, char **argv)
             // lab 2.2.1 suggestion: reverse if error is large
             bool reverse_motion = false;
             if (abs(ang_error)>M_PI/2) {
-                //ang_error = (ang_error<0)?(ang_error+M_PI):(ang_error-M_PI);
+                ang_error = (ang_error<0)?(ang_error+M_PI):(ang_error-M_PI);
                 reverse_motion = true;
             }
             ang_error_sum += ang_error*dt;
@@ -201,7 +201,7 @@ int main(int argc, char **argv)
             // Coupling Angular Error with Linear Velocity
             // piecewise function used 0.5*(cos4x +1) for |x|<pi/4, 0 other wise
             lin_control_signal *= (abs(ang_error)>M_PI/4?0: (0.5*(cos(4*ang_error)+1)));
-            lin_control_signal *= reverse_motion?-1:1;
+            lin_control_signal *= (reverse_motion?-1:1);
 
             // Accelerations
             double ang_accel = (ang_control_signal - ang_control_signal_prev) / dt;
