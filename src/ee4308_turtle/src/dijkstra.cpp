@@ -55,14 +55,14 @@ Dijkstra::Node * Dijkstra::poll_from_open()
     return node;
 }
 
-Position Dijkstra::get(Position pos_badgoal)
+Position Dijkstra::get(Position pos_badgoal, double inflation_radius, double cell_size)
 {
-    Index goal_idx = get(grid.pos2idx(pos_badgoal));
+    Index goal_idx = get(grid.pos2idx(pos_badgoal), inflation_radius, cell_size);
 
     return grid.idx2pos(goal_idx);
 }
 
-Index Dijkstra::get(Index idx_badgoal)
+Index Dijkstra::get(Index idx_badgoal, double inflation_radius, double cell_size)
 {
     Position bad_goal = grid.idx2pos(idx_badgoal);
 
@@ -96,7 +96,7 @@ Index Dijkstra::get(Index idx_badgoal)
         node->visited = true; // mark as visited, so the cheapest route to this node is found
 
         // (3) return if node is free
-        if (grid.get_cell(node->idx))
+        if (grid.get_cell(node->idx) && node->g > 3 * 1 / cell_size * inflation_radius)
         {   // reached the goal, return the path
 
             Position new_goal = grid.idx2pos(node->idx);
@@ -120,10 +120,10 @@ Index Dijkstra::get(Index idx_badgoal)
             int factor = 1;
             
             // penalize obstacles
-            if (!grid.cell_inflated(idx_nb))
+            /* if (!grid.cell_inflated(idx_nb))
             {
                 factor = 5;
-            }
+            } */
 
             // get the cost if accessing from node as parent
             double g_nb = node->g;
